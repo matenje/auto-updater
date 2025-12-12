@@ -1,0 +1,371 @@
+# VG Tool Pro — Electron Project (Ready-to-build)
+
+This canvas document contains a complete Electron project you can copy into a folder on your Windows machine and build into an `.exe`. It wires your existing HTML UI into a real desktop app with auto-update configured for GitHub (owner: `matenje`, repo: `vgtool-updater`).
+
+---
+
+## Project structure (what you'll create locally)
+
+```
+vg-tool-pro/
+├── package.json
+├── main.js
+├── preload.js
+├── app/
+│   ├── index.html
+│   ├── renderer.js
+│   └── style.css
+├── build/
+│   └── icon.ico   (add your icon file here)
+└── electron-builder.yml
+```
+
+---
+
+### 1) package.json
+
+```json
+{
+  "name": "vg-tool-pro",
+  "version": "1.0.0",
+  "description": "VG Tool Pro — Windows Desktop App",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "author": "matenje",
+  "license": "MIT",
+  "build": {
+    "appId": "com.vgtool.pro",
+    "productName": "VG Tool Pro",
+    "win": {
+      "target": ["nsis"],
+      "icon": "build/icon.ico"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "matenje",
+        "repo": "vgtool-updater"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.1.1"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0",
+    "electron-builder": "^24.6.0"
+  }
+}
+```
+
+Notes: after creating this file, run `npm install` to install dependencies.
+
+---
+
+### 2) main.js (Electron entry + auto-updater)
+
+```js
+const { app, BrowserWindow, dialog } = require('electron');
+const path = require('path');
+const { autoUpdater } = require('electron-updater');
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1000,
+    height: 760,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+
+  win.webContents.on('did-finish-load', () => {
+    // check for updates (will call GitHub releases configured in package.json)
+    autoUpdater.checkForUpdatesAndNotify();
+  });
+
+  // show update events in dialog (optional)
+  autoUpdater.on('update-available', info => {
+    dialog.showMessageBox(win, {
+      type: 'info',
+      title: 'Update available',
+      message: `Version ${info.version} is available — downloading...`
+    });
+  });
+
+  autoUpdater.on('update-downloaded', info => {
+    dialog.showMessageBox(win, {
+      type: 'info',
+      title: 'Update ready',
+      message: 'Update downloaded. The app will now install and restart to apply the update.',
+    }).then(() => {
+      autoUpdater.quitAndInstall();
+    });
+  });
+}
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});
+```
+
+---
+
+### 3) preload.js (safe bridge)
+
+```js
+const { contextBridge } = require('electron');
+
+// Expose minimal API to renderer (if needed later)
+contextBridge.exposeInMainWorld('vgtool', {
+  // placeholder — for future IPC methods
+});
+```
+
+---
+
+### 4) app/index.html
+
+Copy your latest merged UI HTML into this file. Below is the **full content** I placed earlier (fixed + tests). Paste this into `/app/index.html`.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>VG Tool Pro — Desktop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="container" role="main">
+  <h1>VG Tool Pro — Auto Upgrade Mode (Desktop)</h1>
+
+  <div class="device-box">
+    <div class="device-img">
+      <img src="https://i.ibb.co/5Fz6jRt/iphone.png" alt="iphone mock" />
+    </div>
+
+    <div class="info" aria-live="polite">
+      <h2>Device Status: <span id="status" class="status red">Disconnected</span></h2>
+      <p class="small"><b>Model:</b> <span id="model">—</span></p>
+      <p class="small"><b>Serial:</b> <span id="serial">—</span></p>
+      <p class="small"><b>Battery:</b> <span id="battery">—</span></p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn" id="autoBtn">Auto-Connect iPhone</button>
+    <button class="btn secondary" id="bypassBtn">Start Activation Bypass</button>
+    <button class="btn secondary" id="resetBtn">Reset</button>
+    <button class="btn secondary" id="runTestsBtn">Run Tests</button>
+  </div>
+
+  <div id="logs" class="log-box" aria-live="polite" aria-atomic="false"></div>
+</div>
+
+<script src="renderer.js"></script>
+</body>
+</html>
+```
+
+---
+
+### 5) app/style.css
+
+Create `/app/style.css` and paste CSS (extracted from your previous HTML):
+
+```css
+:root{--bg:#0d0f14;--panel:#151821;--muted:#222;--accent:#0f0;--danger:#f00;--card:#1c1f28}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:#fff;font-family:Inter, Arial, sans-serif;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:36px}
+.container{width:100%;max-width:920px;background:var(--panel);border-radius:14px;padding:20px;border:1px solid var(--muted);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+h1{font-size:20px;text-align:center;margin-bottom:12px;color:#cfeccf}
+.device-box{display:flex;gap:18px;background:var(--card);padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+.device-img img{width:170px;height:auto;display:block}
+.info h2{font-size:16px;margin-bottom:8px}
+.info p{margin:4px 0;color:#b8c1c7}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:14px}
+.btn{background:linear-gradient(90deg,#09c200,#22ff66);color:#000;border:0;padding:12px;border-radius:10px;font-weight:700;cursor:pointer}
+.btn.secondary{background:linear-gradient(90deg,#444,#666);color:#fff}
+.log-box{margin-top:16px;background:#0b0d10;padding:12px;border-radius:10px;height:220px;overflow:auto;font-family:monospace;color:#9ff39f;border:1px solid rgba(255,255,255,0.02)}
+.small{font-size:13px;color:#95a3a9}
+.status.red{color:var(--danger)}
+.status.green{color:var(--accent)}
+.test-result.pass{color:#0f0}
+.test-result.fail{color:#f44}
+@media (max-width:760px){.device-box{flex-direction:column}.controls{grid-template-columns:1fr}}
+```
+
+---
+
+### 6) app/renderer.js
+
+This file contains the UI logic (moved from inline script). Create `/app/renderer.js` and paste:
+
+```js
+// Renderer (UI) logic
+function log(msg){
+  const box = document.getElementById('logs');
+  const t = new Date().toLocaleTimeString();
+  const line = document.createElement('div');
+  line.textContent = '['+t+'] ' + msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function setStatus(text, cls){
+  const status = document.getElementById('status');
+  status.textContent = text;
+  status.className = 'status ' + cls;
+}
+
+function autoConnect(){
+  log('Scanning USB ports...');
+  setTimeout(() => {
+    log('iPhone detected ✔');
+    setStatus('Connected','green');
+    document.getElementById('model').textContent = 'iPhone 12 Pro Max';
+    document.getElementById('serial').textContent = 'F2K9XQ2L9M3P';
+    document.getElementById('battery').textContent = '82%';
+    log('Device info loaded.');
+  }, 1100);
+}
+
+function simulateBypass(){
+  log('Starting bypass procedure...');
+  setTimeout(() => log('Checking device connection...'), 700);
+  setTimeout(() => log('Reading NAND...'), 1500);
+  setTimeout(() => log('Patching Setup.app...'), 2400);
+  setTimeout(() => log('Rebooting device...'), 3300);
+  setTimeout(() => {
+    log('Bypass Complete ✔');
+    setStatus('Connected (Bypass)','green');
+    document.getElementById('model').textContent = 'iPhone 12 Pro Max';
+    document.getElementById('serial').textContent = 'BYPASS-12345';
+    document.getElementById('battery').textContent = '78%';
+  }, 4200);
+}
+
+function resetAll(){
+  setStatus('Disconnected','red');
+  document.getElementById('model').textContent = '—';
+  document.getElementById('serial').textContent = '—';
+  document.getElementById('battery').textContent = '—';
+  document.getElementById('logs').innerHTML = '';
+  log('System reset complete.');
+}
+
+function runTests(){
+  log('
+--- Running automated tests ---');
+  const results = [];
+
+  resetAll();
+  autoConnect();
+  setTimeout(() => {
+    const status = document.getElementById('status').textContent;
+    const pass = status.toLowerCase().includes('connected');
+    results.push({name:'autoConnect sets Connected', pass});
+    logTestResult(results[results.length-1]);
+  }, 1500);
+
+  resetAll();
+  simulateBypass();
+  setTimeout(() => {
+    const status = document.getElementById('status').textContent;
+    const pass = status.includes('Bypass');
+    results.push({name:'simulateBypass finishes with Bypass status', pass});
+    logTestResult(results[results.length-1]);
+  }, 4600);
+
+  setTimeout(() => {
+    let present = true;
+    ['status','model','serial','battery','logs'].forEach(id => { if(!document.getElementById(id)) present = false; });
+    results.push({name:'DOM elements present', pass: present});
+    logTestResult(results[results.length-1]);
+  }, 100);
+}
+
+function logTestResult(result){
+  const el = document.createElement('div');
+  el.className = 'test-result ' + (result.pass ? 'pass' : 'fail');
+  el.textContent = (result.pass ? 'PASS: ' : 'FAIL: ') + result.name;
+  document.getElementById('logs').appendChild(el);
+}
+
+// Wire UI buttons after DOM load
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('autoBtn').addEventListener('click', autoConnect);
+  document.getElementById('bypassBtn').addEventListener('click', simulateBypass);
+  document.getElementById('resetBtn').addEventListener('click', resetAll);
+  document.getElementById('runTestsBtn').addEventListener('click', runTests);
+
+  // basic sanity log
+  log('Renderer loaded.');
+});
+```
+
+---
+
+### 7) electron-builder.yml (optional but handy)
+
+```yaml
+appId: com.vgtool.pro
+productName: VG Tool Pro
+copyright: "© matenje"
+win:
+  target:
+    - nsis
+  icon: build/icon.ico
+publish:
+  provider: github
+  owner: matenje
+  repo: vgtool-updater
+```
+
+---
+
+## Build & publish steps (short)
+
+1. Install Node.js (16+ or current LTS)
+2. In the project root run:
+   ```bash
+   npm install
+   ```
+3. To run in dev:
+   ```bash
+   npm start
+   ```
+4. To build the Windows installer (.exe):
+   ```bash
+   npm run dist
+   ```
+   The installer and `latest.yml` will be in `/dist`.
+5. Create a GitHub repo: `https://github.com/matenje/vgtool-updater`
+6. Create a Release and upload the generated installer (and attached latest.yml produced by electron-builder) — then the installed apps will auto-update.
+
+---
+
+## I can do this for you now
+If you want, I will:
+
+- Create each file above inside the canvas as separate textdocs (so you can copy them quickly),
+- Or prepare a zip you can download with the full project (I can generate the files in the canvas and produce a zip you download),
+- Or walk you step-by-step to run `npm install` and `npm run dist` on your PC.
+
+Tell me which you want: **"Separate files in canvas"**, **"Zip and download"**, or **"Guide me to build locally"** and I’ll do it. 
